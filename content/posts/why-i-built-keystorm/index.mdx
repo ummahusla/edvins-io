@@ -1,0 +1,40 @@
+---
+title: I built a typing roguelike game to help me start working
+date: 2026-12-07
+description: Inspired by Monkeytype, I built Keystorm as a quick morning warm-up to get my fingers moving before work.
+tags:
+  - Side Projects
+  - Game Development
+---
+
+Sometimes the hardest part of working on something is starting. I can know what I need to do and still struggle to get going.
+
+That was the idea behind Keystorm. Give myself something simple to type, warm up my fingers, and hopefully make it a little easier to move on to the actual work. There is no blank page to think about. The next word is already there.
+
+Monkeytype was an inspiration. I liked the idea of taking that typing experience and adding a roguelike game loop around it. I started building Keystorm in January 2026: type words and phrases, clear rooms, and pick modifiers along the way.
+
+## Giving typing a game loop
+
+The early prototype had enemies and HP. The next day, I replaced those with a pressure system.
+
+Pressure builds over time. Completing a word or phrase brings it down. Mistakes push it up. If the meter fills, the run ends. You work through ten rooms, with modifier choices between them that change things like how quickly pressure rises or how much a mistake costs.
+
+That gives each word a consequence. You can feel yourself recovering after a mistake, or struggling to keep up as the words get longer. There is enough going on to hold your attention while the main thing you do is still just type.
+
+## A small TypeScript game engine
+
+I used Next.js, React, TypeScript, and Tailwind CSS. The game rules live in TypeScript functions outside the React components. Those functions handle input validation, pressure changes, token generation, and progression. React handles the screen, with hooks connecting keyboard events and the timer to the game state.
+
+The engine keeps a single `GameState` object with the current phase, room, typing progress, pressure, and modifiers. Functions such as `handleInput` and `tickPressure` take that state and return the updated version. Moving from typing to choosing a reward is a phase change, and the UI renders the appropriate screen.
+
+The pressure loop runs every 100 milliseconds during a room. Each tick calculates how much time has actually passed and multiplies that by the pressure rate, including any modifiers. That means a delayed tick still accounts for the elapsed time. The calculation lives outside React, so it can also be checked by passing in a state and a timestamp without rendering the game.
+
+One small detail is that completing a word automatically submits it. You do not need to press Enter after every word. For phrases, spaces are part of what you type, so the input handler has to preserve them instead of treating Space as a submit button.
+
+The feedback matters too. Characters change colour as you type, mistakes are highlighted immediately, and key sounds give each press a little more weight. Modifier choices have keyboard controls, so you can keep your hands where they already are.
+
+The current version saves progress and run history in localStorage. It is a small browser game, and that keeps the persistence straightforward, with the trade-off that progress stays in that browser.
+
+I've found it useful to open Keystorm first thing in the morning and play a couple of rounds before work. It's usually quick, but it gets my fingers moving and helps me get going. When starting feels difficult, having the next word already on the screen makes for an easy first step.
+
+You can try it at [keystorm.app](https://keystorm.app/).
