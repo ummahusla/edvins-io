@@ -194,3 +194,48 @@ input[type='email'] {
 .title {
   text-wrap: balance;
 }
+
+.github-calendar-toolbar, .github-calendar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.github-calendar-toolbar { margin-bottom: 24px; }
+.github-period { display: flex; gap: 4px; font-size: 12px; }
+.github-period button { padding: 6px 10px; border-radius: 6px; color: #525252; cursor: pointer; }
+.github-period button[aria-pressed='true'] { background: #e5e5e5; color: #171717; }
+.github-period button:hover { color: #171717; background: #f5f5f5; }
+.github-period button:focus-visible { outline: 2px solid #737373; outline-offset: 2px; }
+.github-calendar-scroll { overflow-x: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: #a3a3a3 transparent; }
+.github-calendar-grid { display: grid; grid-template-rows: 16px repeat(7, 16px); gap: 4px; min-width: max-content; }
+.github-weekday { grid-column: 1; align-self: center; font-size: 10px; color: #525252; }
+.github-day-wrapper { position: relative; min-width: 0; }
+.github-month { position: absolute; left: 0; font-size: 11px; color: #525252; pointer-events: none; }
+.github-day { display: block; width: 100%; height: 100%; border-radius: 3px; cursor: pointer; }
+.github-day:hover, .github-day[data-active], .github-day:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.github-calendar-footer { margin-top: 16px; align-items: start; }
+.github-day-detail { min-height: 36px; font-size: 12px; line-height: 18px; color: #525252; }
+.github-day-detail strong { color: #171717; font-weight: 500; }
+.github-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #525252; white-space: nowrap; }
+.github-legend-cell { display: block; width: 9px; height: 9px; border-radius: 2px; }
+.github-level-0 { background: #e5e5e5; }
+.github-level-1 { background: #a3a3a3; }
+.github-level-2 { background: #737373; }
+.github-level-3 { background: #404040; }
+.github-level-4 { background: #171717; }
+@media (max-width: 480px) {
+  .github-calendar-footer { flex-direction: column; gap: 4px; }
+  .github-legend { align-self: flex-end; }
+}
+@media (prefers-color-scheme: dark) {
+  .github-period button, .github-weekday, .github-month, .github-day-detail, .github-legend { color: #a3a3a3; }
+  .github-period button[aria-pressed='true'] { background: #262626; color: #f5f5f5; }
+  .github-period button:hover { background: #171717; color: #f5f5f5; }
+  .github-day-detail strong { color: #f5f5f5; }
+  .github-level-0 { background: #262626; }
+  .github-level-1 { background: #525252; }
+  .github-level-2 { background: #737373; }
+  .github-level-3 { background: #a3a3a3; }
+  .github-level-4 { background: #f5f5f5; }
+}

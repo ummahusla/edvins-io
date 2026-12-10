@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { BlogPosts } from 'app/components/posts';
 import { ProjectsList } from 'app/components/projects/ProjectsList';
+import { GitHubActivity } from 'app/components/github-activity';
 import { interactiveRowClassName } from 'app/components/ui/interactive-row';
 import { cn } from 'app/lib/utils';
 import { getBlogPosts, sortPostsByDate } from 'app/(pages)/blog/utils';
@@ -149,6 +150,7 @@ export default function Page() {
         </div>
         <ProjectsList projects={projects} compact />
       </div>
+      <GitHubActivity />
     </section>
   );
 }
