@@ -1,0 +1,95 @@
+---
+title: The value of a rewrite you'll never ship
+date: 2026-12-24
+description: How I'd use a rewrite to find small changes worth shipping in an established codebase, with an example from a React application.
+tags:
+  - Notes
+  - Software Architecture
+  - AI
+---
+
+I recently mentioned at work that I'd rewritten an application from scratch. I probably should have led with what I planned to do with the code.
+
+There's a fairly important difference between "I rewrote it" and "We're migrating on Monday".
+
+If you're working on an established product, good luck getting a full rewrite approved. You'd have to explain how long it'll take, what happens to the roadmap in the meantime and why your customers should wait for you to build something they already have.
+
+So let's assume the answer is no. You're going to be working on the current codebase for the foreseeable future.
+
+**If you built the same product from scratch today, knowing everything you know now, what would you do differently?**
+
+That's still a useful question. In fact, I think it's particularly useful when you know you'll be maintaining the original for years.
+
+## Where I'd start
+
+I'd pull up the last few PRs that took much longer than anyone expected. Ideally, I'd find one where the person reviewing it asked something along the lines of "Why did we have to touch all these files just to add a status?"
+
+Then I'd try to design the application again. Same product, same team, same API contracts, same awkward requirements from the customer who's been with us since day one. The one thing I'd give myself permission to ignore is how we've organised the code so far.
+
+I'd sketch out where the business rules live, which parts of the application own their data and how the different features depend on each other. Then I'd take that PR and walk through the same change in the new design.
+
+**Where does the work disappear?**
+
+That's the part of the rewrite I'd be interested in bringing back.
+
+## One more order status
+
+Imagine a React application with an orders table, a details page and an activity feed. Each has its own way of turning an order status into a label. Add a new status and you have to remember all three places. Miss one and a customer sees "Awaiting payment" on one screen and "Unknown" on another.
+
+Given a clean slate, I might put everything related to orders in a single module. It would own the API calls, the types, the display labels and the rules around which actions are available for each status.
+
+Now walk through that PR again. What actually made adding the label easier?
+
+All three screens read it from the same place.
+
+I can get that benefit in the current application by moving the labels into a shared, typed map and switching those three screens over to it. The API calls can stay where they are. So can the components. The activity feed can keep its own colours.
+
+If our generated API types include an `OrderStatus` union of string literals, `satisfies Record<OrderStatus, string>` will also tell us at compile time when we add a status and forget its label.
+
+That's a fairly small PR for something that started with me redesigning the entire application.
+
+![Adding an order status takes three label edits today. A shared map reduces that to one edit across all three screens, even without the full rewrite.](/posts/the-value-of-a-rewrite-youll-never-ship/01-order-status.png)
+
+## Which gaps are worth closing?
+
+It's easy to finish this exercise with a list of everything you'd prefer to do differently. I could fill a page with opinions about folder structure alone.
+
+I think of this as an 80/20 question. If we could only afford a small fraction of the changes on that list, which ones would remove most of the pain we keep running into?
+
+For each difference, I'd ask three questions.
+
+- When did this last cost us time or cause a bug?
+- What's the smallest change we could ship independently?
+- How would we know it helped the next time we touched that code?
+
+For the orders example, I'd look at the next PR that introduces a status. Can the developer add the label once and see it everywhere? If they still have to edit three screens because each one also has its own list of allowed statuses, we've found the next gap.
+
+Sometimes a small change gets us everything we wanted. Sometimes it gives us enough evidence to justify a bigger one.
+
+## Where AI helps
+
+In [Frontend Engineering in the AI Era](/frontend-engineering-in-the-ai-era), I wrote about how quickly I could get a working table on screen. What interests me here is how cheaply I can try a second design.
+
+I'd give a coding agent the requirements and API contracts and ask it to build a small part of the application from scratch. I'd hold back the most recent change request until the prototype worked. Then I'd give it the same request the team had to deal with.
+
+That last bit matters. If I tell the agent up front that adding order statuses is painful, I wouldn't be surprised if it produced a lovely abstraction for order statuses.
+
+I'd want to see how the design copes with a change it didn't see coming. That's what we ask of the existing codebase every day.
+
+## What I'd ship
+
+If I came back to the team with a demo of a new application, we'd probably spend the afternoon discussing whether we could afford to migrate to it.
+
+Here's how I'd open the conversation in a PR on the existing application.
+
+> "Remember the last time we added an order status and missed the activity feed? Can you see a way for that to happen again?"
+
+The rewrite has done its job. I can delete the branch.
+
+## Further reading
+
+- [Things You Should Never Do, Part I - Joel Spolsky](https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/)
+- [Sacrificial Architecture - Martin Fowler](https://martinfowler.com/bliki/SacrificialArchitecture.html)
+- [Strangler Fig - Martin Fowler](https://martinfowler.com/bliki/StranglerFigApplication.html)
+- [Architecture Toolkit - University of Illinois](https://publish.illinois.edu/ts-architecture/architecture-toolkit/)
+- [Object-Oriented Reengineering Patterns](https://oorp.github.io/)
