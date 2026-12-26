@@ -1,4 +1,12 @@
-# How I built a notification system for my browser MMO
+---
+title: How I built a notification system for my browser MMO
+date: 2026-12-26
+description: How I use React, Postgres and Supabase Realtime to handle in-game alerts, activity history, player mail and browser push in Hearthroot Online.
+tags:
+  - Game Development
+  - Supabase
+  - React
+---
 
 My character is mining Copper Ore in [Hearthroot Online](https://hearthroot.online/). Back at my Homestead, six beds of carrots are growing. I close the tab and go for a walk.
 
@@ -22,7 +30,7 @@ To see where the Marketplace letter came from, rewind to breakfast.
 2. I collect 124 Copper Ore. I want to see what else I found and how much XP I earned.
 3. I list some of that ore on the Marketplace and start another mining session. When the ore sells during my walk, I want a receipt and a way to collect the silver.
 
-![Mining finishes with an alert, collecting ore creates an Activity Log entry and selling it produces a letter. Only Mail contributes to the unread count.](assets/01-routing.png)
+![Mining finishes with an alert, collecting ore creates an Activity Log entry and selling it produces a letter. Only Mail contributes to the unread count.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01-routing.png)
 
 The interesting bit is the gap between the first two events. Something being ready and me collecting it can be hours apart. Once I've picked up the ore, the reminder has done its job. I might still want to look up the result tomorrow.
 
@@ -36,7 +44,7 @@ What if Rowan's letter arrives while I still have the game open? How does the be
 
 Rowan's browser sends my character's name, the subject, the message and a request ID. The server identifies Rowan from the active character in the session and saves the letter in Postgres.
 
-![A player letter is stored in Postgres. Supabase Realtime sends a character ID. The browser refreshes the summary and, if open, the current page of mail.](assets/01b-realtime.png)
+![A player letter is stored in Postgres. Supabase Realtime sends a character ID. The browser refreshes the summary and, if open, the current page of mail.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01b-realtime.png)
 
 Once the letter exists, a database trigger sends a small event through a private Supabase Realtime channel. Here's the bit of the payload my browser needs.
 
@@ -56,7 +64,7 @@ Now suppose that's Rowan's fifth letter in under a minute. Postgres saves it, bu
 
 The browser reuses the request ID as long as Rowan hasn't edited the draft. Postgres checks that ID before counting letters. If the recipient, subject and body match the saved letter, I can confirm it went through without using another slot. If someone reuses the ID with different text, Postgres rejects the request.
 
-![A matching retry confirms the original letter. New letters go through the sender's rate limits and the recipient's block list before delivery.](assets/01e-spam.png)
+![A matching retry confirms the original letter. New letters go through the sender's rate limits and the recipient's block list before delivery.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01e-spam.png)
 
 For new letters, I count how many that character sent in the last minute and the last 24 hours. The current limits are **5 letters per minute** and **50 per 24 hours**. Both windows roll forward, so waiting until midnight won't give you another 50. Postgres locks the sender's row while it checks and saves the letter. That stops two tabs from grabbing the last slot at the same time.
 
@@ -72,7 +80,7 @@ I'd already solved most of this problem in the Collection Report, the screen you
 
 My first idea was to open that report from the log and remove the Restart button. That would have given me a modal on top of a modal to answer a question I could fit in a row.
 
-![Hearthroot's Activity Log with Copper Ore, Moss Goblin and Copper Bar results. Grey numbers show quantities, red shows costs and green shows XP.](assets/activity.png)
+![Hearthroot's Activity Log with Copper Ore, Moss Goblin and Copper Bar results. Grey numbers show quantities, red shows costs and green shows XP.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/activity.png)
 
 In the mining example, I can see 124 ore, a gem, 248 Mining XP and 992 specialisation XP. For combat, "Moss Goblin · 32 kills" tells me which fight I'm looking at.
 
@@ -102,7 +110,7 @@ I think it should. I'd like to use the same system to thank beta testers and han
 
 **A letter with unclaimed rewards has no expiry date.** Opening it only marks it as read. You can't delete it by accident, and **Delete read** skips it too.
 
-![Reading a birthday letter leaves the rewards intact. The letter expires seven days after you collect them.](assets/01c-rewards.png)
+![Reading a birthday letter leaves the rewards intact. The letter expires seven days after you collect them.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01c-rewards.png)
 
 The tricky bit is deciding what counts as collecting a reward. Clicking **Take all** is a little too early. Your inventory might be full. I use `infinity` for the expiry date in Postgres until the claim succeeds. The same transaction that adds the items to your inventory sets the expiry date to seven days after collection. If it fails, you can come back and try again.
 
@@ -124,7 +132,7 @@ Say somebody sends me an abusive message. On day 29, I report it, block the send
 
 In my first version, there wouldn't even be a report. Deleting the letter took the complaint with it.
 
-![Delete hides the letter until cleanup. Report saves a separate copy. Block stops new mail and friend requests until I unblock the sender in Friends.](assets/01d-moderation.png)
+![Delete hides the letter until cleanup. Report saves a separate copy. Block stops new mail and friend requests until I unblock the sender in Friends.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01d-moderation.png)
 
 Now when I click **Report**, Postgres copies the subject, body, sender and timestamps straight from the original into `mail_reports`. The letter ID is the primary key, so reporting it twice still leaves one report. I added a SQL test that reports the same letter twice, runs cleanup and checks that the original is gone and the reported text is still there.
 
@@ -144,13 +152,13 @@ My first inbox had three rows above the first letter. Tabs, then folder and cate
 
 I tried four places for **New mail** in Storybook.
 
-![Two inbox sketches. The first puts New mail beside the tabs. The second puts it in the Notifications title bar.](assets/02-layouts-a.png)
+![Two inbox sketches. The first puts New mail beside the tabs. The second puts it in the Notifications title bar.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/02-layouts-a.png)
 
 **1. Beside the tabs.** The button fitted, but the tabs changed width every time I switched between Activity Log and Mail.
 
 **2. In the title bar.** This was my favourite initially. The tabs stayed put. On a narrow screen, though, New mail sat right next to the button that closes the window.
 
-![Two more sketches. The third puts New mail beside the folder and category filters. The fourth moves it into the footer.](assets/03-layouts-b.png)
+![Two more sketches. The third puts New mail beside the folder and category filters. The fourth moves it into the footer.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/03-layouts-b.png)
 
 **3. Beside the filters.** This looked fine while the category said "All". Try "Marketplace" instead. At 320 pixels I even had to replace New mail with a plus sign to give the folder name enough room.
 
@@ -160,13 +168,13 @@ All four versions got the header down to two rows. What sold me on the fourth wa
 
 Selection belongs to the current page. Going to the next page clears it. So why was I still showing the page controls while I was deciding what to do with two selected letters?
 
-![The same two letters before and after selection. New mail, pagination and Actions become Mark read, 2 selected and Delete (2).](assets/04-selection.png)
+![The same two letters before and after selection. New mail, pagination and Actions become Mark read, 2 selected and Delete (2).](/posts/how-i-built-a-notification-system-for-my-browser-mmo/04-selection.png)
 
 I used the same strip twice. Select a letter and the footer changes. Clear the last checkbox and the page controls come back. The list doesn't move. In Sent, I leave out Mark read.
 
 There's a nice edge case here. If I select three letters and one has an unclaimed reward, the middle says **3 selected** and the red button says **Delete (2)**. Those numbers are deliberately different.
 
-Compare the [mobile inbox](assets/mobile-inbox.png) with [the same inbox with two letters selected](assets/mobile-selected.png). The screenshots use sample data from Storybook.
+Compare the [mobile inbox](/posts/how-i-built-a-notification-system-for-my-browser-mmo/mobile-inbox.png) with [the same inbox with two letters selected](/posts/how-i-built-a-notification-system-for-my-browser-mmo/mobile-selected.png). The screenshots use sample data from Storybook.
 
 ## 6. Reaching players after they close the tab
 
@@ -174,7 +182,7 @@ The Realtime example depends on a browser tab listening for changes. If I close 
 
 Hearthroot already supports Web Push. A scheduled job picks up reminders that are due, groups them and queues deliveries for subscribed browsers. If delivery fails, I can retry it without touching the player's crops.
 
-![Six carrot beds are grouped for one alert. The existing browser delivery path is solid and the proposed native mobile path is dashed.](assets/05-push.png)
+![Six carrot beds are grouped for one alert. The existing browser delivery path is solid and the proposed native mobile path is dashed.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/05-push.png)
 
 I planted all six beds in one go with **Plant All**, so the carrots are ready at the same time. I round each bed's ready time up to the nearest minute for delivery. Within a batch, beds that share a delivery window, character and set of eligible browsers get one reminder.
 
