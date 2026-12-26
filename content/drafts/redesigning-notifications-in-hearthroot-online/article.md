@@ -1,12 +1,14 @@
 # How I built a notification system for my browser MMO
 
-I plant six beds of carrots in [Hearthroot Online](https://hearthroot.online/), close the tab and go for a walk. While I'm away, the carrots finish growing, somebody buys my Copper Ore and a friend sends me a message.
+My character is mining Copper Ore in [Hearthroot Online](https://hearthroot.online/). Back at my Homestead, six beds of carrots are growing. I close the tab and go for a walk.
+
+By the time I get home, the carrots are ready, somebody has bought the ore I listed this morning and my friend Rowan has sent me a letter. My character is still mining.
 
 How many notifications should I get?
 
-When I started working on this, I was mostly thinking about the little number next to the bell. Then I realised I had three different answers depending on whether I was looking at my phone, opening my inbox or checking what my character had been up to.
+I started with the little number next to the bell. It took me a while to realise I was trying to make that one number tell me what needed my attention, what had arrived in my inbox and what my character had been up to.
 
-Hearthroot is a medieval idle browser MMO I'm building with React and Supabase. A lot of the game happens while the player is doing something else. That makes notifications a fairly big part of how you play it.
+Hearthroot is a medieval idle browser MMO I'm building with React and Supabase. Each character can train one active skill at a time. I have to stop mining if I want to go woodcutting, but crops and station jobs at the Homestead run on their own timers. I can even harvest those carrots without putting down my pickaxe.
 
 The old window had two tabs, Actions and Activity. When I decided to add player mail, I briefly considered putting everything in the inbox. I already needed a sender, a timestamp and some text. How hard could it be to send a letter when a mining session ends?
 
@@ -14,11 +16,11 @@ Then I pictured myself collecting 124 Copper Ore and having to mark a letter fro
 
 ## 1. Deciding what deserves a notification
 
-I found it easier to follow a single mining session through the game.
+To see where the Marketplace letter came from, rewind to breakfast.
 
-1. The session finishes. If I've opted in, a reminder can tell me my character has stopped mining.
-2. I collect the result over breakfast. I want to see what I got, what I spent and how much XP I earned.
-3. I put some of the ore on the Marketplace. Someone buys it while I'm away. Now I want a receipt and a way to collect the silver.
+1. My overnight mining session hits its offline cap. If I've opted in, I can get a reminder that my character has stopped mining.
+2. I collect 124 Copper Ore. I want to see what else I found and how much XP I earned.
+3. I list some of that ore on the Marketplace and start another mining session. When the ore sells during my walk, I want a receipt and a way to collect the silver.
 
 ![Mining finishes with an alert, collecting ore creates an Activity Log entry and selling it produces a letter. Only Mail contributes to the unread count.](assets/01-routing.png)
 
@@ -30,9 +32,9 @@ There's also a place for ordinary in-game feedback. When I send a letter, a shor
 
 ## 2. Getting a letter from one browser to another
 
-Say Rowan sends me a message asking if I want to go mining. I have the game open in another tab. How does my bell find out?
+What if Rowan's letter arrives while I still have the game open? How does the bell in my browser find out?
 
-Rowan's browser sends the recipient's name, subject, body and a request ID. The server gets Rowan's identity from the active character in the session and saves the letter in Postgres.
+Rowan's browser sends my character's name, the subject, the message and a request ID. The server identifies Rowan from the active character in the session and saves the letter in Postgres.
 
 ![A player letter is stored in Postgres. Supabase Realtime sends a character ID. The browser refreshes the summary and, if open, the current page of mail.](assets/01b-realtime.png)
 
@@ -50,7 +52,7 @@ This gives me a fairly cheap way to recover when I miss an event. When I come ba
 
 ### Preventing spam and abuse
 
-Rowan sends a fifth letter in under a minute. Postgres saves it, but the connection drops before the browser gets a reply. Rowan clicks **Send** again. Should I show a warning about sending too many letters?
+Now suppose that's Rowan's fifth letter in under a minute. Postgres saves it, but the connection drops before the browser gets a reply. Rowan clicks **Send** again. Should I show a warning about sending too many letters?
 
 The browser reuses the request ID as long as Rowan hasn't edited the draft. Postgres checks that ID before counting letters. If the recipient, subject and body match the saved letter, I can confirm it went through without using another slot. If someone reuses the ID with different text, Postgres rejects the request.
 
@@ -70,7 +72,7 @@ I'd already solved most of this problem in the Collection Report, the screen you
 
 My first idea was to open that report from the log and remove the Restart button. That would have given me a modal on top of a modal to answer a question I could fit in a row.
 
-![Hearthroot's Activity Log with Copper Ore, Moss Goblin and Copper Bar results. Grey numbers show items, red shows costs and green shows XP.](assets/activity.png)
+![Hearthroot's Activity Log with Copper Ore, Moss Goblin and Copper Bar results. Grey numbers show quantities, red shows costs and green shows XP.](assets/activity.png)
 
 In the mining example, I can see 124 ore, a gem, 248 Mining XP and 992 specialisation XP. For combat, "Moss Goblin · 32 kills" tells me which fight I'm looking at.
 
@@ -78,7 +80,7 @@ One tiny change helped on mobile. I moved the first reward square to the left ed
 
 The Collection Report and Activity Log share the code that calculates the reward breakdown. When the game saves a collection, it includes a compact version of that breakdown in the action summary. A Postgres trigger moves it into a table called `character_activity`. The trigger removes the copy from the original summary, so I'm only storing the breakdown once.
 
-I wanted the log to include things like a friend accepting an invitation too. Those events already existed in a different table. I could have copied every one of them into the new table. Instead, I combine the two lists when someone opens the log.
+I also wanted to show events like a friend accepting an invitation. Those already lived in a different table, so I merge the two lists when someone opens the log.
 
 Each query asks for the latest 50 rows from the past week. This is the entire merge, simplified a little.
 
@@ -118,7 +120,7 @@ I considered a limit of 25 letters per inbox. That raised another question. What
 
 ### What if I report a letter on day 29?
 
-Say somebody sends me an abusive message. I report it, block the sender and delete the letter. Deleting it hides it from my inbox. Once the letter expires, the cleanup job removes the original from Postgres. What would I see if I opened the report that afternoon?
+Say somebody sends me an abusive message. On day 29, I report it, block the sender and delete the letter. That hides it from my inbox. On day 30, the letter expires and the cleanup job removes it from Postgres. What happens if a moderator checks the report on day 31?
 
 In my first version, there wouldn't even be a report. Deleting the letter took the complaint with it.
 
@@ -126,13 +128,13 @@ In my first version, there wouldn't even be a report. Deleting the letter took t
 
 Now when I click **Report**, Postgres copies the subject, body, sender and timestamps straight from the original into `mail_reports`. The letter ID is the primary key, so reporting it twice still leaves one report. I added a SQL test that reports the same letter twice, runs cleanup and checks that the original is gone and the reported text is still there.
 
-I still need to decide how long to keep that copy after a moderator reviews it. The sender's 30-day mail timer would be a pretty arbitrary way to decide that.
+I still need to decide how long to keep that copy after a moderator reviews it. At least the answer no longer depends on how long I waited to report the letter.
 
 ### Where does Unblock go?
 
 I can block someone from a letter. If I delete that letter, where do I go to change my mind?
 
-That's how **Unblock** ended up in **Friends > Blocked**. A block applies to those two characters. It stops the sender from sending my character letters or friend requests, even after the original letter disappears. It also rejects a request they've already sent if it's still pending.
+That's how **Unblock** ended up in **Friends > Blocked**. The block applies to this pair of characters. It stops new letters and friend requests from the sender and rejects any incoming request from them that's still pending.
 
 There's a small race here. What if they click **Add friend** just as I click **Block**? Both operations take the same Postgres lock for that pair of characters. If the request gets there first, the block rejects it. If the block gets there first, the request can't be created.
 
@@ -140,11 +142,11 @@ There's a small race here. What if they click **Add friend** just as I click **B
 
 My first inbox had three rows above the first letter. Tabs, then folder and category filters, then Select all and New mail. On my phone that was a lot of space to give up before I'd read anything.
 
-I put the same inbox into Storybook four times and moved New mail around.
+I tried four places for **New mail** in Storybook.
 
 ![Two inbox sketches. The first puts New mail beside the tabs. The second puts it in the Notifications title bar.](assets/02-layouts-a.png)
 
-**1. Beside the tabs.** It fit, but the tabs changed width every time I switched between Activity Log and Mail.
+**1. Beside the tabs.** The button fitted, but the tabs changed width every time I switched between Activity Log and Mail.
 
 **2. In the title bar.** This was my favourite initially. The tabs stayed put. On a narrow screen, though, New mail sat right next to the button that closes the window.
 
@@ -170,14 +172,24 @@ Compare the [mobile inbox](assets/mobile-inbox.png) with [the same inbox with tw
 
 The Realtime example depends on a browser tab listening for changes. If I close the game and go for that walk, what tells me the carrots are ready?
 
-Hearthroot already has a browser Web Push implementation. A scheduled job picks up due activities, groups compatible alerts and queues deliveries for subscribed browsers. The delivery step runs separately, so a failed attempt can be retried without running the farming action again.
+Hearthroot already supports Web Push. A scheduled job picks up reminders that are due, groups them and queues deliveries for subscribed browsers. If delivery fails, I can retry it without touching the player's crops.
 
 ![Six carrot beds are grouped for one alert. The existing browser delivery path is solid and the proposed native mobile path is dashed.](assets/05-push.png)
 
-For example, six beds finishing at the same time for the same character and audience can produce one alert. If I turn off farming reminders, I can still come back later, harvest the carrots and see the result in my Activity Log.
+I planted all six beds in one go with **Plant All**, so the carrots are ready at the same time. I round each bed's ready time up to the nearest minute for delivery. Within a batch, beds that share a delivery window, character and set of eligible browsers get one reminder.
+
+Here's what I want to see on my phone.
+
+> **Crops ready**
+>
+> 6 beds are ready to harvest.
 
 **Native push for iOS and Android is still a work in progress.** I'd like to reuse the grouping rules and the player's preferences. The part I'm most interested in testing is what happens when I tap an old notification. If I've already harvested on my laptop, my phone should open the farm as it looks now.
 
-So, back to my walk. Assuming I only have farming reminders switched on, I'd expect my phone to buzz once. When I get home, the bell should show two unread letters, one from the Marketplace and one from my friend. The carrots go into my history when I actually harvest them.
+So how many notifications did I get on that walk?
 
-And if I read my friend's message before I get back to my desk, the bell should say one.
+With Homestead reminders enabled in my phone's browser, I'd expect **one push** for the carrots. I left with an empty inbox and came back to **two unread letters**, one for the sale and one from Rowan.
+
+I open Rowan's letter and the count drops to one. I harvest all six beds and the count stays at one. The harvest goes into my Activity Log.
+
+My character is still mining.
