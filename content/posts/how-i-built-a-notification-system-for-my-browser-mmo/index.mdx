@@ -20,19 +20,21 @@ Hearthroot is a medieval idle browser MMO I'm building with React and Supabase. 
 
 The old window had two tabs, Actions and Activity. When I decided to add player mail, I briefly considered putting everything in the inbox. I already needed a sender, a timestamp and some text. How hard could it be to send a letter when a mining session ends?
 
-Then I pictured myself collecting 124 Copper Ore and having to mark a letter from my own pickaxe as read.
+Then I pictured myself collecting my ore and having to mark a letter from my own pickaxe as read.
 
 ## 1. Deciding what deserves a notification
 
 To see where the Marketplace letter came from, rewind to breakfast.
 
 1. My overnight mining session hits its offline cap. If I've opted in, I can get a reminder that my character has stopped mining.
-2. I collect 124 Copper Ore. I want to see what else I found and how much XP I earned.
+2. I collect the ore I mined overnight. I want to see what else I found and how much XP I earned.
 3. I list some of that ore on the Marketplace and start another mining session. When the ore sells during my walk, I want a receipt and a way to collect the silver.
 
 ![Mining finishes with an alert, collecting ore creates an Activity Log entry and selling it produces a letter. Only Mail contributes to the unread count.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/01-routing.png)
 
-The interesting bit is the gap between the first two events. Something being ready and me collecting it can be hours apart. Once I've picked up the ore, the reminder has done its job. I might still want to look up the result tomorrow.
+Hours can pass between my pickaxe stopping and me opening the game. Until I collect the ore, the alert is useful. Afterwards, I might want to check the XP in my Activity Log. A letter can still matter weeks later, especially if there's a reward attached.
+
+Those three lifetimes shaped the rest of the system.
 
 I kept two tabs in the window. **Activity Log** answers "What happened?" and **Mail** holds things I might want to open, reply to or collect. Only letters count towards the unread badge.
 
@@ -68,8 +70,6 @@ The browser reuses the request ID as long as Rowan hasn't edited the draft. Post
 
 For new letters, I count how many that character sent in the last minute and the last 24 hours. The current limits are **5 letters per minute** and **50 per 24 hours**. Both windows roll forward, so waiting until midnight won't give you another 50. Postgres locks the sender's row while it checks and saves the letter. That stops two tabs from grabbing the last slot at the same time.
 
-I'm considering **100 letters in 24 hours**. Five a minute still slows down a burst of spam, but I'd like someone organising a guild event to have room to reply to everyone.
-
 Player mail is text only. I reserve attachments for system rewards. If someone keeps bothering you, **Block** stops their next letter and **Report** saves a copy of the one you received.
 
 ## 3. Keeping a useful history on an idle game budget
@@ -82,7 +82,7 @@ My first idea was to open that report from the log and remove the Restart button
 
 ![Hearthroot's Activity Log with Copper Ore, Moss Goblin and Copper Bar results. Grey numbers show quantities, red shows costs and green shows XP.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/activity.png)
 
-In the mining example, I can see 124 ore, a gem, 248 Mining XP and 992 specialisation XP. For combat, "Moss Goblin · 32 kills" tells me which fight I'm looking at.
+The Storybook screenshot shows a shorter mining session with 124 Copper Ore, a gem, 248 Mining XP and 992 specialisation XP. For combat, "Moss Goblin · 32 kills" tells me which fight I'm looking at.
 
 One tiny change helped on mobile. I moved the first reward square to the left edge of the card, directly under the skill icon. Previously the whole grid started under the title, leaving an empty column all the way down the card.
 
@@ -148,31 +148,25 @@ There's a small race here. What if they click **Add friend** just as I click **B
 
 ## 5. Fitting the inbox on a phone
 
-My first inbox had three rows above the first letter. Tabs, then folder and category filters, then Select all and New mail. On my phone that was a lot of space to give up before I'd read anything.
-
-I tried four places for **New mail** in Storybook.
+My first inbox took up three rows on my phone before I got to the first letter. To get it down to two, I tried four places for **New mail** in Storybook.
 
 ![Two inbox sketches. The first puts New mail beside the tabs. The second puts it in the Notifications title bar.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/02-layouts-a.png)
 
-**1. Beside the tabs.** The button fitted, but the tabs changed width every time I switched between Activity Log and Mail.
-
-**2. In the title bar.** This was my favourite initially. The tabs stayed put. On a narrow screen, though, New mail sat right next to the button that closes the window.
+Beside the tabs, **New mail** made them change width whenever I switched tabs. I liked the title bar until I saw how close the button sat to **Close** on my phone.
 
 ![Two more sketches. The third puts New mail beside the folder and category filters. The fourth moves it into the footer.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/03-layouts-b.png)
 
-**3. Beside the filters.** This looked fine while the category said "All". Try "Marketplace" instead. At 320 pixels I even had to replace New mail with a plus sign to give the folder name enough room.
+Beside the filters, the button fitted fine until I changed "All" to "Marketplace". At 320 pixels I had to replace **New mail** with a plus sign.
 
-**4. In the footer.** I got to keep the full-width tabs, both filters and the Select all label on a 390-pixel screen. The default footer has New mail on the left, pagination in the middle and Actions on the right.
+The footer left room for both filters and **Select all** at 390 pixels. What sold me on it was what happened when I ticked a couple of boxes.
 
-All four versions got the header down to two rows. What sold me on the fourth was what happened when I ticked a couple of boxes.
-
-Selection belongs to the current page. Going to the next page clears it. So why was I still showing the page controls while I was deciding what to do with two selected letters?
+Changing pages clears my selection. So why keep showing page controls while I'm deciding what to do with those letters?
 
 ![The same two letters before and after selection. New mail, pagination and Actions become Mark read, 2 selected and Delete (2).](/posts/how-i-built-a-notification-system-for-my-browser-mmo/04-selection.png)
 
-I used the same strip twice. Select a letter and the footer changes. Clear the last checkbox and the page controls come back. The list doesn't move. In Sent, I leave out Mark read.
+Select a letter and the footer swaps **New mail**, pagination and **Actions** for **Mark read**, a count and **Delete**. Clear the selection and the controls come back. The list stays put.
 
-There's a nice edge case here. If I select three letters and one has an unclaimed reward, the middle says **3 selected** and the red button says **Delete (2)**. Those numbers are deliberately different.
+If I select three letters and one has an unclaimed reward, the footer says **3 selected** but the button says **Delete (2)**. The reward is safe.
 
 Compare the [mobile inbox](/posts/how-i-built-a-notification-system-for-my-browser-mmo/mobile-inbox.png) with [the same inbox with two letters selected](/posts/how-i-built-a-notification-system-for-my-browser-mmo/mobile-selected.png). The screenshots use sample data from Storybook.
 
@@ -184,9 +178,11 @@ Hearthroot already supports Web Push. A scheduled job picks up reminders that ar
 
 ![Six carrot beds are grouped for one alert. The existing browser delivery path is solid and the proposed native mobile path is dashed.](/posts/how-i-built-a-notification-system-for-my-browser-mmo/05-push.png)
 
-I planted all six beds in one go with **Plant All**, so the carrots are ready at the same time. I round each bed's ready time up to the nearest minute for delivery. Within a batch, beds that share a delivery window, character and set of eligible browsers get one reminder.
+I planted all six beds in one go with **Plant All**, so the carrots are ready at the same time. For delivery, I round each bed's ready time up to the next whole minute.
 
-Here's what I want to see on my phone.
+Why bother checking which browsers can receive the reminder? Imagine I planted two beds separately. One is ready at 10:03:10 and the other at 10:03:50. I enable notifications on my phone at 10:03:30. Both reminders are due at 10:04, but my phone should only hear about the second bed.
+
+So within each batch, I group beds only if they share a character, a delivery window and the same set of eligible browsers. For my six carrot beds, that gives me one reminder. Here's the short version.
 
 > **Crops ready**
 >
